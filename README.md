@@ -10,7 +10,7 @@ Review your Mac screenshots one card at a time. Press **D** to move a file to Tr
 
 Open the disk image and drag Flick into Applications. This release is ad-hoc signed and has no Apple notarization. If macOS blocks launch, review the source and download origin before proceeding. If you trust the build, try opening Flick once, then use **System Settings → Privacy & Security → Open Anyway**. You can also build from source below.
 
-Grant access to the folders you want reviewed. Flick runs locally, with no analytics, accounts or network service. It searches Spotlight for screenshot metadata and filenames, then checks Desktop, Documents, Downloads, Pictures and any added folders for screenshot names. Use **Settings → Add folder** for locations Spotlight misses. Refresh to pick up new files.
+Grant access to the folders you want reviewed. Flick runs locally, with no analytics, accounts or network service. It searches Spotlight for screenshot metadata and filenames, then checks your home folder and added folders for screenshot names and macOS capture tags directly (skipping Library, hidden folders, packages and common build dependencies). Use **Settings → Add folder** for locations Spotlight misses. Refresh to pick up new files.
 
 Flick skips cloud placeholders, network volumes, hidden paths and Apple Photos libraries. Locally downloaded files in synced folders can appear. **Deleting a synced file can also remove it from other devices.** Filename matches can include ordinary images, so check each card. Use the folder icon to reveal the file in Finder.
 

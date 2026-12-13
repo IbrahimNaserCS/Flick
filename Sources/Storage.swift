@@ -90,7 +90,15 @@ final class History {
 enum Discovery {
     static func matches(_ url:URL) -> Bool {
         let name = url.lastPathComponent.lowercased().filter { !" _-".contains($0) }
-        return name.contains("screenshot")
+        if name.contains("screenshot") { return true }
+        guard Shot.formats.contains(url.pathExtension.lowercased()) else { return false }
+        // Read the small capture flag directly even when Spotlight has no record.
+        var bytes = [UInt8](repeating:0,count:256)
+        let count = getxattr(url.path,"com.apple.metadata:kMDItemIsScreenCapture",&bytes,bytes.count,0,XATTR_NOFOLLOW)
+        guard count > 0,
+              let value = try? PropertyListSerialization.propertyList(from:Data(bytes.prefix(count)),format:nil)
+        else { return false }
+        return value as? Bool == true
     }
     static func scan(folders:[String], automatic:Bool = true) -> ([Shot],Int) {
         let fm = FileManager.default
@@ -118,13 +126,13 @@ enum Discovery {
                 }
             } catch { missed.insert("Spotlight") }
         }
-        let defaults = automatic ? ["Desktop","Documents","Pictures","Downloads"].map { fm.homeDirectoryForCurrentUser.appendingPathComponent($0).path } : []
+        let defaults = automatic ? [fm.homeDirectoryForCurrentUser.path] : []
         for path in Set(defaults + folders) {
             let root = URL(fileURLWithPath:path)
             guard (try? root.resourceValues(forKeys:[.volumeIsLocalKey]).volumeIsLocal) == true,
                   let items = fm.enumerator(at:root,includingPropertiesForKeys:[.isDirectoryKey],options:[.skipsHiddenFiles,.skipsPackageDescendants],errorHandler:{ url,_ in missed.insert(url.path); return true }) else { missed.insert(path); continue }
             for case let url as URL in items {
-                if ["node_modules","Library","System","DerivedData"].contains(url.lastPathComponent) { items.skipDescendants(); continue }
+                if ["node_modules","Library","System","DerivedData","Pods"].contains(url.lastPathComponent) { items.skipDescendants(); continue }
                 if matches(url) { add(url) }
             }
         }

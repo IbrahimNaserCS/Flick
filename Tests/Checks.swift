@@ -15,6 +15,13 @@ import SwiftUI
         try png.write(to:dir.appendingPathComponent("holiday.png"))
         let found = Discovery.scan(folders:[dir.path],automatic:false).0
         precondition(found.count == 2)
+        let renamedCapture = dir.appendingPathComponent("diagram.png")
+        try png.write(to:renamedCapture)
+        let flag = try PropertyListSerialization.data(fromPropertyList:true,format:.binary,options:0)
+        let status = flag.withUnsafeBytes { setxattr(renamedCapture.path,"com.apple.metadata:kMDItemIsScreenCapture",$0.baseAddress,flag.count,0,0) }
+        precondition(status == 0)
+        let tagged = Discovery.scan(folders:[dir.path],automatic:false).0
+        precondition(tagged.count == 3 && tagged.contains { $0.url == renamedCapture })
         let first = Shot(a)!, second = Shot(b)!
         precondition(first.id != second.id)
         let model = Review()

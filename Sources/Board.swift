@@ -180,7 +180,7 @@ struct Board:View {
             Toggle("Sound effects",isOn:$r.sound)
             Divider()
             Text("Screenshot folders").bold()
-            Text("Flick searches Spotlight and checks Desktop, Documents, Pictures and Downloads. Add folders to include unindexed files with screenshot names.").foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            Text("Flick searches Spotlight and checks your home folder for screenshot names and capture tags. Add folders for other locations.").foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             if !r.folders.isEmpty {
                 ScrollView {
                     ForEach(r.folders,id:\.self) { path in
