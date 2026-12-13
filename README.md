@@ -45,19 +45,19 @@ Flick stores file identity, size, timestamps, path and decision in `~/Library/Ap
 
 **Review kept screenshots** revisits those decisions. **Reset review history** clears decisions and session undo while leaving files and Trash alone. A restored file from Finder can appear again on the next scan.
 
-## Build and test
+## Development
 
-Use macOS with the Xcode Command Line Tools and Swift 6. No packages are required.
+Flick targets macOS 14 or later and uses Swift 6, SwiftUI, AppKit and SQLite. The package has no external dependencies. Install the Xcode Command Line Tools or full Xcode.
 
 ```sh
 git clone https://github.com/IbrahimNaserCS/Flick.git
 cd Flick
+./build.sh test
 ./build.sh
 open build/Flick.app
 ```
 
-- `./build.sh test` exercises discovery, SQLite persistence, real Trash and undo using generated fixtures in a unique build folder.
-- `./build.sh dmg` builds and verifies the universal app and disk image.
-- `./build.sh art` regenerates the icon, [still preview](Media/Review.png) and illustrative animation from synthetic examples.
+Opening the app starts normal discovery and uses your existing Flick history. The test suite uses isolated fixtures. For a quick development build, run `swift build` or open `Package.swift` in Xcode.
 
-The UI uses SwiftUI inside an AppKit window. Image I/O decodes the upcoming cards in the background.
+- [Contributing](CONTRIBUTING.md) covers setup, test commands, formatting and release checks.
+- [Architecture](Docs/Architecture.md) traces a decision from keyboard input to Trash and SQLite, explains undo, and shows where to add detection rules.

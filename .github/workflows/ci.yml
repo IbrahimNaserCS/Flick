@@ -1,0 +1,28 @@
+name: Flick checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Report toolchain
+        run: swift --version
+      - name: Check formatting
+        run: ./build.sh lint
+      - name: Test with generated images
+        run: ./build.sh test
+      - name: Build and verify the universal app
+        run: |
+          ./build.sh
+          lipo build/Flick.app/Contents/MacOS/Flick -verify_arch arm64 x86_64
