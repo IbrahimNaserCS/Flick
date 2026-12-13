@@ -4,12 +4,12 @@ cd "$(dirname "$0")"
 mkdir -p build
 case "${1:-app}" in
 test)
-    swiftc Sources/{Review,DeepScan,Storage}.swift Tests/Checks.swift -o build/check
+    swiftc Sources/{Review,Inspection,DeepScan,Storage}.swift Tests/Checks.swift -o build/check
     build/check
     exit ;;
 art)
     mkdir -p build/Flick.iconset
-    swiftc Sources/{Review,DeepScan,Storage,Board}.swift Tests/Artwork.swift -o build/art
+    swiftc Sources/{Review,Inspection,DeepScan,Storage,Board}.swift Tests/Artwork.swift -o build/art
     build/art
     iconutil -c icns build/Flick.iconset -o Media/Flick.icns
     exit ;;

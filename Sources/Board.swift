@@ -170,10 +170,9 @@ struct Board:View {
                     }.padding(.top,21).padding(.bottom,29)
                 }
             }
-            if r.zoom,let image = r.image {
-                Color.white.ignoresSafeArea()
-                Image(decorative:image,scale:1).resizable().scaledToFit().padding(16)
-                VStack { HStack { Spacer(); Button("Close  Esc") { r.zoom = false } }; Spacer() }.padding(30)
+            .disabled(r.zoom)
+            if r.zoom, let shot = r.current, let image = r.image {
+                Inspection(shot:shot,preview:image) { r.zoom = false }.id(shot.id)
             }
         }.preferredColorScheme(.light)
         .alert("Flick",isPresented:Binding(get:{r.error != nil},set:{if !$0 { r.error = nil }})) { Button("OK") {} } message:{ Text(r.error ?? "") }

@@ -22,6 +22,10 @@ Flick skips cloud placeholders, network volumes, hidden paths and Apple Photos l
 | K or drag right | Leave the original untouched and remember the decision |
 | U | Undo the most recent keep or deletion, repeatedly, until you quit or reset history |
 | Space or click | Enlarge the current card |
+| Pinch or double-click | Zoom around the pointer while inspecting |
+| Drag while inspecting | Pan the enlarged screenshot |
+| ⌘= or ⌘− | Zoom in or out, up to 12× the fitted view |
+| ⌘0 | Fit the image to the window |
 | Esc or Space | Close the enlarged view |
 | ⌘R | Rescan |
 

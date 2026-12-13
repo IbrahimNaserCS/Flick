@@ -27,6 +27,24 @@ import SwiftUI
         let model = Review()
         model.history = db; model.queue = [second,first]
         model.images = [first.id:first.thumbnail(100)!,second.id:second.thumbnail(100)!]
+        let viewport = CGSize(width:800,height:600)
+        let landscape = CGSize(width:1600,height:900)
+        let start = InspectionPosition()
+        let zoomed = start.adjusted(to:2,around:UnitPoint(x:0.75,y:0.5),viewport:viewport,image:landscape)
+        precondition(zoomed.offset == CGSize(width:-200,height:0))
+        let panned = zoomed.adjusted(to:2,drag:CGSize(width:900,height:-900),viewport:viewport,image:landscape)
+        precondition(panned.offset == CGSize(width:400,height:-150))
+        let narrow = panned.adjusted(to:2,viewport:CGSize(width:200,height:600),image:landscape)
+        precondition(narrow.offset == CGSize(width:100,height:0))
+        precondition(panned.adjusted(to:0.1,viewport:viewport,image:landscape) == start)
+        precondition(start.adjusted(to:100,viewport:viewport,image:landscape).scale == 12)
+        model.zoom = true
+        model.decide(false)
+        model.decide(true)
+        model.skip()
+        model.zoom = false
+        precondition(model.current == first && model.log.isEmpty && Shot(a) == first)
+        print("PASS — zoom focus, pan bounds, resize, fit, maximum zoom and review isolation")
         model.decide(true)
         let saved = try History(dir).kept()
         precondition(saved == [first.id])
