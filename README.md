@@ -1,0 +1,51 @@
+# Flick
+
+Review your Mac screenshots one card at a time. Press **D** to move a file to Trash, **K** to keep it, or **U** to bring the last card back.
+
+**[Download Flick for Mac](https://github.com/IbrahimNaserCS/Flick/releases/latest/download/Flick.dmg)** · macOS 14 or later · Apple silicon and Intel · MIT
+
+![Flick reviewing generated sample screenshots](Media/Flick.gif)
+
+## Install
+
+Open the disk image and drag Flick into Applications. This release is ad-hoc signed and has no Apple notarization. If macOS blocks launch, review the source and download origin before proceeding. If you trust the build, try opening Flick once, then use **System Settings → Privacy & Security → Open Anyway**. You can also build from source below.
+
+Grant access to the folders you want reviewed. Flick runs locally, with no analytics, accounts or network service. It searches Spotlight for screenshot metadata and filenames, then checks Desktop, Documents, Downloads, Pictures and any added folders for screenshot names. Use **Settings → Add folder** for locations Spotlight misses. Refresh to pick up new files.
+
+Flick skips cloud placeholders, network volumes, hidden paths and Apple Photos libraries. Locally downloaded files in synced folders can appear. **Deleting a synced file can also remove it from other devices.** Filename matches can include ordinary images, so check each card. Use the folder icon to reveal the file in Finder.
+
+## Review
+
+| Shortcut | Action |
+| --- | --- |
+| D or drag left | Immediately move the original file to macOS Trash |
+| K or drag right | Leave the original untouched and remember the decision |
+| U | Undo the most recent keep or deletion, repeatedly, until you quit or reset history |
+| Space or click | Enlarge the current card |
+| Esc or Space | Close the enlarged view |
+| ⌘R | Rescan |
+
+Flick starts with the oldest files. Change the order, enable quiet sound effects or revisit kept screenshots from the gear menu. The counter tracks bytes moved to Trash during this session. Space becomes available when macOS removes those files from Trash. Leave Trash intact while you might want to undo. If another file occupies the original path, move that replacement before retrying undo.
+
+## Local history
+
+Flick stores file identity, size, timestamps, path and decision in `~/Library/Application Support/Flick/history.sqlite`. Previews stay in memory. Kept files remain recognized after a same-volume move or rename if they still match discovery criteria. Copies and edits with a new identity, size or modification time can reappear.
+
+**Review kept screenshots** revisits those decisions. **Reset review history** clears decisions and session undo while leaving files and Trash alone. A restored file from Finder can appear again on the next scan.
+
+## Build and test
+
+Use macOS with the Xcode Command Line Tools and Swift 6. No packages are required.
+
+```sh
+git clone https://github.com/IbrahimNaserCS/Flick.git
+cd Flick
+./build.sh
+open build/Flick.app
+```
+
+- `./build.sh test` exercises discovery, SQLite persistence, real Trash and undo using generated fixtures in a unique build folder.
+- `./build.sh dmg` builds and verifies the universal app and disk image.
+- `./build.sh art` regenerates the icon, [still preview](Media/Review.png) and illustrative animation from synthetic examples.
+
+The UI uses SwiftUI inside an AppKit window. Image I/O decodes the upcoming cards in the background.
