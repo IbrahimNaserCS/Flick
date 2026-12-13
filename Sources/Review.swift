@@ -1,7 +1,9 @@
 import SwiftUI
 import AppKit
 
+enum StackMode { case confirmed, possible, kept }
 struct Decision {
+    var mode:StackMode = .confirmed
     let shot:Shot
     let wasKept:Bool
     var trash:URL?
@@ -21,7 +23,12 @@ struct Flight:Identifiable {
     @Published var busy = false
     @Published var error:String?
     @Published var zoom = false
-    @Published var keptMode = false
+    @Published var mode:StackMode = .confirmed
+    @Published var scanningDeep = false
+    @Published var progress = Progress(totalUnitCount:-1)
+    var keptMode:Bool { mode == .kept }
+    var deep:Bool { mode == .possible }
+    private var paused:[StackMode:[Shot]] = [:]
     @Published var missed = 0
     @Published var skipped = 0
     @Published var folders = UserDefaults.standard.stringArray(forKey:"folders") ?? [] {
@@ -54,7 +61,7 @@ struct Flight:Identifiable {
         }
         preload()
     }
-    func scan(_ previous:Bool = false) {
+    func scan(_ target:StackMode = .confirmed) {
         guard !busy else { return }
         do {
             if history == nil {
@@ -62,13 +69,21 @@ struct Flight:Identifiable {
             }
             kept = try history!.kept()
         } catch { self.error = error.localizedDescription; return }
-        busy = true; zoom = false; keptMode = previous; skipped = 0; failed.removeAll()
+        busy = true; zoom = false; scanningDeep = target == .possible
+        let token = Progress(totalUnitCount:-1)
+        progress = token
+        let known = kept
         let paths = folders
         DispatchQueue.global(qos:.userInitiated).async {
-            let (found, count) = Discovery.scan(folders:paths)
+            let (found, count) = Discovery.scan(folders:paths,deep:target == .possible,kept:known,includeKept:target == .kept,progress:token)
             DispatchQueue.main.async {
+                guard !token.isCancelled else { self.busy = false; return }
+                if self.mode != target { self.paused[self.mode] = self.queue }
+                self.mode = target
+                self.skipped = 0
+                self.failed.removeAll()
                 self.missed = count
-                self.queue = found.filter { self.kept.contains($0.id) == previous }
+                self.queue = found.filter { self.kept.contains($0.id) == (target == .kept) }
                 self.order()
                 self.busy = false
             }
@@ -98,7 +113,7 @@ struct Flight:Identifiable {
     }
     func decide(_ keep:Bool, start:CGSize = .zero) {
         guard !busy, !zoom, let shot = current, let image, let history else { return }
-        var action = Decision(shot:shot,wasKept:kept.contains(shot.id))
+        var action = Decision(mode:mode,shot:shot,wasKept:kept.contains(shot.id))
         do {
             guard Shot(shot.url)?.id == shot.id else { throw Problem("This file changed. Refresh the stack to continue.") }
             if !keep { action.trash = try shot.trash() }
@@ -116,6 +131,12 @@ struct Flight:Identifiable {
         preload()
         play(keep ? "Tink":"Pop")
     }
+    func skip() {
+        guard !busy, !zoom, current != nil else { return }
+        queue.removeLast()
+        skipped += 1
+        preload()
+    }
     func undo() {
         guard !busy, !zoom, let action = log.last, let history else { return }
         do {
@@ -127,6 +148,11 @@ struct Flight:Identifiable {
             try history.record(shot,action.wasKept ? true:nil)
             if action.wasKept { kept.insert(shot.id) } else { kept.remove(shot.id) }
             log.removeLast()
+            if mode != action.mode {
+                paused[mode] = queue
+                mode = action.mode
+                queue = paused.removeValue(forKey:mode) ?? []
+            }
             queue.removeAll { $0.id == shot.id }
             undoSide = action.trash == nil ? 1 : -1
             pendingReturn = shot.id
@@ -141,7 +167,7 @@ struct Flight:Identifiable {
         if sound, let effect = NSSound(named:name) { effect.volume = 0.18; effect.play() }
     }
     func reset() {
-        do { try history?.reset(); log.removeAll(); scan() }
+        do { try history?.reset(); log.removeAll(); paused.removeAll(); scan() }
         catch { self.error = error.localizedDescription }
     }
 }

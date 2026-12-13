@@ -53,6 +53,48 @@ import SwiftUI
         try db.reset()
         let after = try db.kept()
         precondition(after.isEmpty && Shot(b) == second)
+        let docs = dir.appendingPathComponent("docs/screenshots")
+        try fm.createDirectory(at:docs,withIntermediateDirectories:true)
+        let project = docs.appendingPathComponent("diagram.png")
+        let numbered = dir.appendingPathComponent("IMG_0421.png")
+        try png.write(to:project)
+        try png.write(to:numbered)
+        let screen = dir.appendingPathComponent("wide.png")
+        let wide = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1280,pixelsHigh:720,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+        try wide.representation(using:.png,properties:[:])!.write(to:screen)
+        let normal = Discovery.scan(folders:[dir.path],automatic:false).0
+        let possible = Discovery.scan(folders:[dir.path],automatic:false,deep:true).0
+        precondition(Set(possible.map(\.url)) == [project,numbered,screen])
+        precondition(Set(normal.map(\.id)).isDisjoint(with:possible.map(\.id)))
+        let card = possible.first { $0.url == project }!
+        precondition(card.reason?.contains("Project") == true)
+        model.mode = .possible
+        model.queue = possible.filter { $0.id != card.id } + [card]
+        model.images[card.id] = card.thumbnail(100)
+        model.decide(true)
+        let remaining = Discovery.scan(folders:[dir.path],automatic:false,deep:true,kept:model.kept).0
+        precondition(remaining.count == 2 && !remaining.contains(card))
+        let prior = Discovery.scan(folders:[dir.path],automatic:false,kept:model.kept,includeKept:true).0
+        precondition(prior.contains { $0.id == card.id })
+        model.mode = .confirmed
+        model.queue = [second]
+        model.images[second.id] = second.thumbnail(100)
+        model.decide(true)
+        model.undo()
+        precondition(model.current == second)
+        model.undo()
+        precondition(model.mode == .possible && model.current == card)
+        model.images[card.id] = card.thumbnail(100)
+        model.decide(false)
+        precondition(!fm.fileExists(atPath:project.path))
+        model.undo()
+        precondition(model.current == card && Shot(project)?.id == card.id)
+        model.skip()
+        precondition(model.skipped == 1 && !model.kept.contains(card.id))
+        let cancelled = Progress(totalUnitCount:-1)
+        cancelled.cancel()
+        precondition(Discovery.scan(folders:[dir.path],automatic:false,deep:true,progress:cancelled).0.isEmpty)
+        print("PASS — separate stacks, reasons, history, cross-stack undo, possible file restoration, skip, cancellation")
         print("PASS — discovery, persistent keep, Trash, conflict, sequential undo, rename, edit and reset")
     }
 }

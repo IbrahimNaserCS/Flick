@@ -5,6 +5,7 @@ import Darwin
 
 struct Shot: Identifiable, Equatable {
     let url: URL
+    var reason: String?
     let id: String
     let date: Date
     let bytes: Int64
@@ -100,16 +101,25 @@ enum Discovery {
         else { return false }
         return value as? Bool == true
     }
-    static func scan(folders:[String], automatic:Bool = true) -> ([Shot],Int) {
+    static func scan(folders:[String], automatic:Bool = true, deep:Bool = false, kept:Set<String> = [], includeKept:Bool = false, progress:Progress? = nil) -> ([Shot],Int) {
         let fm = FileManager.default
         var files = [String:Shot](), missed = Set<String>()
-        func add(_ url:URL) {
+        var candidates = [String:Shot]()
+        func add(_ url:URL, confirmed:Bool = true) {
             let path = url.path
             guard !path.hasPrefix("/System/"), !path.hasPrefix("/private/"), !path.hasPrefix("/Library/"),
                   !path.contains("/Library/Caches/"), !path.contains("/Library/Containers/"),
                   !url.pathComponents.contains(where:{ $0.hasPrefix(".") || ["app","photoslibrary","photolibrary","bundle","framework","backupdb"].contains(($0 as NSString).pathExtension.lowercased()) }),
                   fm.isReadableFile(atPath:path), let shot = Shot(url) else { return }
-            files[shot.id] = shot
+            if confirmed {
+                files[shot.id] = shot
+            } else if includeKept && kept.contains(shot.id) {
+                var prior = shot
+                prior.reason = "Previously kept · possible screenshot"
+                candidates[shot.id] = prior
+            } else if deep && !kept.contains(shot.id) {
+                candidates[shot.id] = shot
+            }
         }
         if automatic {
             let task = Process(), pipe = Pipe()
@@ -133,7 +143,21 @@ enum Discovery {
                   let items = fm.enumerator(at:root,includingPropertiesForKeys:[.isDirectoryKey],options:[.skipsHiddenFiles,.skipsPackageDescendants],errorHandler:{ url,_ in missed.insert(url.path); return true }) else { missed.insert(path); continue }
             for case let url as URL in items {
                 if ["node_modules","Library","System","DerivedData","Pods"].contains(url.lastPathComponent) { items.skipDescendants(); continue }
+                if progress?.isCancelled == true { return ([],0) }
+                guard Shot.formats.contains(url.pathExtension.lowercased()) else { continue }
                 if matches(url) { add(url) }
+                else if deep || includeKept { add(url,confirmed:false) }
+            }
+        }
+        if deep || includeKept {
+            let extra = candidates.values.filter { files[$0.id] == nil }
+            progress?.totalUnitCount = Int64(extra.count)
+            if deep { files.removeAll() }
+            for var item in extra {
+                if progress?.isCancelled == true { return ([],0) }
+                if deep { item.reason = autoreleasepool { DeepScan.reason(for:item) } }
+                if item.reason != nil { files[item.id] = item }
+                progress?.completedUnitCount += 1
             }
         }
         return (Array(files.values),missed.count)

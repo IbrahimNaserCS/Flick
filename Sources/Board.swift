@@ -46,6 +46,14 @@ struct KeyButton:View {
     }
 }
 
+struct ScanButtonStyle: ButtonStyle {
+    func makeBody(configuration:Configuration) -> some View {
+        configuration.label.font(.system(size:12,weight:.medium))
+            .padding(.horizontal,11).padding(.vertical,6)
+            .background(Color(white:configuration.isPressed ? 0.85 : 0.95),in:Capsule())
+    }
+}
+
 struct Board:View {
     @ObservedObject var r:Review
     @State var drag = CGSize.zero
@@ -59,7 +67,14 @@ struct Board:View {
                 header.padding(.horizontal,26).padding(.top,32)
                 ZStack {
                     if r.busy {
-                        VStack(spacing:15) { ProgressView(); Text("Finding screenshots…") }
+                        VStack(spacing:15) {
+                            if r.scanningDeep {
+                                Text("Looking for possible screenshots…").font(.headline)
+                                ProgressView(r.progress).frame(width:260)
+                                Text("Analyzing local images on this Mac").foregroundStyle(.secondary)
+                                Button("Cancel") { r.progress.cancel() }.keyboardShortcut(.cancelAction)
+                            } else { ProgressView(); Text("Finding screenshots…") }
+                        }
                     } else if let shot = r.current {
                         stack(shot)
                     } else { finish }
@@ -71,7 +86,18 @@ struct Board:View {
                     }.allowsHitTesting(false)
                 }.padding(.horizontal,72).padding(.vertical,46)
                 if let shot = r.current, !r.busy {
+                    if let reason = shot.reason {
+                        HStack(spacing:8) {
+                            Image(systemName:"questionmark.circle.fill").foregroundStyle(.orange)
+                            Text(verbatim:reason).font(.system(size:13,weight:.medium)).foregroundStyle(Color.black)
+                            Button("Skip") { r.skip() }.buttonStyle(ScanButtonStyle())
+                        }.padding(.bottom,6)
+                    }
                     HStack(spacing:9) {
+                        if shot.reason != nil {
+                            Text(shot.url.lastPathComponent).lineLimit(1).truncationMode(.middle).frame(maxWidth:190)
+                            Text("·")
+                        }
                         Text(verbatim: DateFormatter.localizedString(from:shot.date,dateStyle:.long,timeStyle:.none))
                         Text("·")
                         Text(r.size(shot.bytes))
@@ -108,13 +134,16 @@ struct Board:View {
                 if r.missed > 0 {
                     Button { r.error = "Flick couldn't read \(r.missed) locations or search sources. Check Files and Folders access in System Settings, then refresh." } label:{ Image(systemName:"exclamationmark.triangle") }
                 }
-                Button { r.scan(r.keptMode) } label:{ Image(systemName:"arrow.clockwise") }.help("Refresh (⌘R)").keyboardShortcut("r")
+                if r.deep || r.keptMode {
+                    Button("Back") { r.scan() }.font(.body).help("Return to confirmed screenshots")
+                }
+                Button { r.scan(r.mode) } label:{ Image(systemName:"arrow.clockwise") }.help("Refresh (⌘R)").keyboardShortcut("r")
                 Button { settings.toggle() } label:{ Image(systemName:"gearshape") }.help("Settings").popover(isPresented:$settings) { options }
             }.buttonStyle(.plain).font(.system(size:16)).disabled(r.busy)
             if !r.busy {
                 VStack(spacing:8) {
                     HStack(spacing:7) {
-                        Text(r.keptMode ? "\(r.queue.count) kept to review":"\(r.queue.count) left").fontWeight(.semibold)
+                        Text("\(r.queue.count) " + (r.deep ? "possible" : r.keptMode ? "kept" : "confirmed")).fontWeight(.semibold)
                         Text("·  \(r.storage) in Trash").foregroundStyle(.secondary)
                     }.monospacedDigit()
                     Capsule().fill(Color(white:0.92)).frame(width:176,height:4)
@@ -145,7 +174,7 @@ struct Board:View {
                 VStack(spacing:12) {
                     Text("Preview unavailable").font(.title2)
                     Text(shot.url.lastPathComponent)
-                    Button("Skip for now") { r.queue.removeLast(); r.skipped += 1; r.preload() }
+                    Button("Skip for now") { r.skip() }
                 }
             } else { ProgressView() }
         }.animation(reduce ? nil:.spring(duration:0.34),value:r.returning)
@@ -160,16 +189,25 @@ struct Board:View {
     var finish:some View {
         VStack(spacing:16) {
             Image(systemName:"checkmark.circle").font(.system(size:48,weight:.light))
-            Text(r.skipped > 0 ? "Review complete" : "All caught up.").font(.system(size:32,weight:.bold,design:.rounded))
+            Text(r.deep ? "Deep Scan complete" : r.keptMode ? "Kept stack complete" : "Confirmed stack complete").font(.system(size:32,weight:.bold,design:.rounded))
             Text("\(r.log.count) reviewed  ·  \(r.deleted) deleted  ·  \(r.log.count-r.deleted) kept  ·  \(r.storage) moved to Trash").foregroundStyle(.secondary)
+            if !r.deep && !r.keptMode { Text("Deep Scan looks for possible screenshots, including photos and project files.").font(.callout).foregroundStyle(.secondary) }
             if r.skipped > 0 { Text("\(r.skipped) skipped this round") }
             if r.missed > 0 { Text("Some locations were unavailable. Check folder permissions.").foregroundStyle(.secondary) }
             HStack {
-                Button(r.keptMode ? "Back to new screenshots":"Refresh") { r.scan() }
-                if !r.keptMode && !r.kept.isEmpty { Button("Review kept screenshots") { r.scan(true) } }
+                Button(r.mode == .confirmed ? "Refresh" : "Back to confirmed") { r.scan() }
+                if !r.deep { deepButton }
+                if !r.keptMode && !r.kept.isEmpty { Button("Review kept screenshots") { r.scan(.kept) } }
                 Button("Done") { NSApp.terminate(nil) }
-            }
+            }.buttonStyle(ScanButtonStyle())
         }
+    }
+    var deepButton:some View {
+        Button {
+            settings = false
+            r.scan(.possible)
+        } label: { Label("Deep Scan",systemImage:"magnifyingglass").foregroundStyle(.blue) }
+        .help("Review possible screenshots separately. May include photos and project files.")
     }
     var options:some View {
         VStack(alignment:.leading,spacing:14) {
@@ -202,7 +240,10 @@ struct Board:View {
                 }
             }
             Divider()
-            Button(r.keptMode ? "Review new screenshots":"Review kept screenshots") { settings = false; r.scan(!r.keptMode) }
+            if !r.deep { deepButton }
+            Text("Deep Scan checks local images on this Mac. Possible screenshots can include photos and project files. D moves the original to Trash.").foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            if r.mode != .confirmed { Button("Back to confirmed") { settings = false; r.scan() } }
+            if !r.keptMode { Button("Review kept screenshots") { settings = false; r.scan(.kept) } }
             Button("Reset review history…") { settings = false; resetting = true }
         }.padding(20).frame(width:325).preferredColorScheme(.light)
     }

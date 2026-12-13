@@ -27,6 +27,14 @@ Flick skips cloud placeholders, network volumes, hidden paths and Apple Photos l
 
 Flick starts with the oldest files. Change the order, enable quiet sound effects or revisit kept screenshots from the gear menu. The counter tracks bytes moved to Trash during this session. Space becomes available when macOS removes those files from Trash. Leave Trash intact while you might want to undo. If another file occupies the original path, move that replacement before retrying undo.
 
+## Deep Scan
+
+Choose **Deep Scan** on the completion screen or in Settings. The normal stack uses screenshot names and macOS capture metadata. Deep Scan builds a separate **Possible** stack, skipping confirmed matches and previously kept files. It only runs when selected or refreshed in that mode. Cancel returns to your previous stack.
+
+Each possible match shows a reason and filename. Flick checks screenshot folders, capture-style names, numbered PNGs, timestamps, display dimensions and camera metadata. Apple Vision looks for aligned text on local thumbnails. These are clues, and ordinary photos, documents and project assets can qualify. The analysis stays on your Mac. No recognized text is saved.
+
+Use **Skip** to defer a card until the next scan without recording a decision. **K** remembers a keep. **D** still moves the original to Trash immediately, even inside a project or synced folder. Click the folder icon to check its location. **U** reverses decisions across stacks during this session while the original is recoverable. **Back** returns to confirmed screenshots.
+
 ## Local history
 
 Flick stores file identity, size, timestamps, path and decision in `~/Library/Application Support/Flick/history.sqlite`. Previews stay in memory. Kept files remain recognized after a same-volume move or rename if they still match discovery criteria. Copies and edits with a new identity, size or modification time can reappear.
